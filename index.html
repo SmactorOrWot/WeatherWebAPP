@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Next-Gen Weather App</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:"Poppins",sans-serif;
+  overflow:hidden;
+  display:flex;
+  justify-content:center;
+  align-items:flex-start;
+  background:linear-gradient(135deg,#74ebd5,#ACB6E5);
+  transition: background 1s;
+  min-height:100vh;
+  color:#fff;
+  padding:20px 0;
+}
+.app{
+  width:95%;
+  max-width:900px;
+  background:rgba(255,255,255,0.1);
+  backdrop-filter:blur(15px);
+  border-radius:20px;
+  padding:20px;
+  box-shadow:0 8px 40px rgba(0,0,0,0.3);
+  overflow:hidden;
+  position:relative;
+}
+header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:15px;
+  flex-wrap:wrap;
+  gap:10px;
+}
+header input{
+  padding:10px;
+  border-radius:10px;
+  border:none;
+  outline:none;
+  flex:1;
+  min-width:200px;
+  font-size:16px;
+}
+header button{
+  padding:10px 15px;
+  border:none;
+  border-radius:10px;
+  background:#ff9800;
+  color:#fff;
+  font-weight:bold;
+  cursor:pointer;
+  transition:.3s;
+}
+header button:hover{background:#e68900;}
+.current{
+  text-align:center;
+  margin-bottom:20px;
+}
+.current img{width:80px;}
+.temp{font-size:60px;font-weight:bold;}
+.condition{font-size:20px;}
+.forecast{
+  display:flex;
+  justify-content:flex-start;
+  overflow-x:auto;
+  gap:10px;
+  padding-bottom:10px;
+}
+.day{
+  flex:0 0 auto;
+  background:rgba(255,255,255,0.15);
+  border-radius:15px;
+  padding:10px;
+  min-width:110px;
+  text-align:center;
+  cursor:pointer;
+  transition:transform .2s;
+}
+.day:hover{transform:scale(1.05);}
+.day img{width:50px;}
+.hours{
+  margin-top:20px;
+  display:flex;
+  overflow-x:auto;
+  gap:10px;
+  padding-bottom:10px;
+}
+.hour{
+  flex:0 0 auto;
+  min-width:90px;
+  background:rgba(255,255,255,0.15);
+  border-radius:12px;
+  padding:8px;
+  text-align:center;
+}
+.hour img{width:40px;}
+::-webkit-scrollbar{height:8px;}
+::-webkit-scrollbar-thumb{background:#ff9800;border-radius:5px;}
+
+/* Sky Animations */
+.sun,.moon,.cloud,.raindrop,.snowflake,.thunder{
+  position:absolute;
+  pointer-events:none;
+  z-index:0;
+}
+.sun{
+  top:50px; right:50px;
+  width:100px;height:100px;border-radius:50%;
+  background:radial-gradient(circle,#FFD700,#FFA500);
+  box-shadow:0 0 60px #FFD700;
+  animation: spin 20s linear infinite;
+  display:none;
+}
+.moon{
+  top:60px; right:60px;
+  width:80px;height:80px;border-radius:50%;
+  background:radial-gradient(circle,#ddd,#999);
+  box-shadow:0 0 40px #ccc;
+  display:none;
+}
+.cloud{
+  background:#fff;
+  border-radius:50%;
+  opacity:0.8;
+  animation: cloudMove 60s linear infinite;
+}
+@keyframes cloudMove{
+  from{left:-200px;}
+  to{left:110%;}
+}
+.raindrop{
+  width:2px;height:18px;
+  background:#00f;
+  top:-20px;
+  animation: rain 1s linear infinite;
+}
+@keyframes rain{to{transform:translateY(110vh);}}
+.snowflake{
+  color:#fff;font-size:20px;
+  top:-20px;
+  animation: snow 6s linear infinite;
+}
+@keyframes snow{to{transform:translateY(110vh) rotate(360deg);}}
+.thunder{
+  width:4px;height:80px;
+  background:yellow;
+  top:-100px;
+  box-shadow:0 0 20px yellow;
+  animation: thunder 1.5s ease-in-out infinite;
+}
+@keyframes thunder{0%,100%{opacity:0;}45%,55%{opacity:1;}}
+@keyframes spin{100%{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+<div class="sun" id="sun"></div>
+<div class="moon" id="moon"></div>
+<div class="app">
+  <header>
+    <input type="text" id="cityInput" placeholder="Enter city...">
+    <button onclick="getWeather()">Search</button>
+    <button onclick="getLocationWeather()">📍 My Location</button>
+  </header>
+
+  <div class="current">
+    <h2 id="location">--</h2>
+    <img id="currentIcon" src="" alt="">
+    <div class="temp" id="temp">--°C</div>
+    <div class="condition" id="condition">--</div>
+  </div>
+
+  <h3>7-Day Forecast</h3>
+  <div class="forecast" id="forecast"></div>
+
+  <h3>Hourly Forecast</h3>
+  <div class="hours" id="hours"></div>
+</div>
+
+<script>
+const API_KEY="c174424124ca4f1aa76150321250109";
+const BASE="https://api.weatherapi.com/v1/forecast.json";
+
+async function getWeather(city){
+  city = city || document.getElementById("cityInput").value.trim() || "London";
+  try{
+    const res = await fetch(`${BASE}?key=${API_KEY}&q=${city}&days=7&aqi=yes&alerts=no`);
+    const data = await res.json();
+
+    // Current
+    document.getElementById("location").innerText = data.location.name + ", " + data.location.country;
+    document.getElementById("temp").innerText = Math.round(data.current.temp_c) + "°C";
+    document.getElementById("condition").innerText = data.current.condition.text;
+    document.getElementById("currentIcon").src = "https:" + data.current.condition.icon;
+
+    setScene(data.current.condition.text, data.current.is_day);
+
+    // Forecast
+    const forecastContainer=document.getElementById("forecast");
+    forecastContainer.innerHTML="";
+    data.forecast.forecastday.forEach((day,index)=>{
+      const div=document.createElement("div");
+      div.className="day";
+      div.innerHTML=`
+        <h4>${new Date(day.date).toLocaleDateString("en-US",{weekday:"short"})}</h4>
+        <img src="https:${day.day.condition.icon}" alt="">
+        <p>${Math.round(day.day.maxtemp_c)}° / ${Math.round(day.day.mintemp_c)}°</p>
+      `;
+      div.onclick=()=>showHours(day);
+      forecastContainer.appendChild(div);
+      if(index===0) showHours(day);
+    });
+
+  }catch(err){
+    console.error(err);
+    alert("Error fetching weather data");
+  }
+}
+
+function showHours(day){
+  const hoursContainer=document.getElementById("hours");
+  hoursContainer.innerHTML="";
+  day.hour.forEach(h=>{
+    const div=document.createElement("div");
+    div.className="hour";
+    div.innerHTML=`
+      <p>${new Date(h.time).getHours()}:00</p>
+      <img src="https:${h.condition.icon}" alt="">
+      <p>${Math.round(h.temp_c)}°C</p>
+    `;
+    hoursContainer.appendChild(div);
+  });
+}
+
+function getLocationWeather(){
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(pos=>{
+      getWeather(`${pos.coords.latitude},${pos.coords.longitude}`);
+    },()=>alert("Location access denied."));
+  }else{
+    alert("Geolocation not supported.");
+  }
+}
+
+// Animated weather background
+function clearScene(){
+  document.querySelectorAll(".cloud,.raindrop,.snowflake,.thunder").forEach(el=>el.remove());
+  document.getElementById("sun").style.display="none";
+  document.getElementById("moon").style.display="none";
+}
+
+function setScene(condition,isDay){
+  clearScene();
+  condition = condition.toLowerCase();
+  if(condition.includes("rain")){
+    document.body.style.background="linear-gradient(#2c3e50,#3498db)";
+    for(let i=0;i<80;i++){
+      const drop=document.createElement("div");
+      drop.className="raindrop";
+      drop.style.left=Math.random()*100+"vw";
+      drop.style.animationDuration=0.5+Math.random()*0.7+"s";
+      document.body.appendChild(drop);
+    }
+  }else if(condition.includes("snow")){
+    document.body.style.background="linear-gradient(#5c6bc0,#90caf9)";
+    for(let i=0;i<40;i++){
+      const snow=document.createElement("div");
+      snow.className="snowflake";
+      snow.innerText="❄";
+      snow.style.left=Math.random()*100+"vw";
+      snow.style.animationDuration=3+Math.random()*3+"s";
+      document.body.appendChild(snow);
+    }
+  }else if(condition.includes("thunder")||condition.includes("storm")){
+    document.body.style.background="linear-gradient(#000428,#004e92)";
+    for(let i=0;i<5;i++){
+      const th=document.createElement("div");
+      th.className="thunder";
+      th.style.left=Math.random()*100+"vw";
+      document.body.appendChild(th);
+    }
+  }else if(condition.includes("cloud")){
+    document.body.style.background="linear-gradient(#bdc3c7,#2c3e50)";
+    for(let i=0;i<5;i++){
+      const cl=document.createElement("div");
+      cl.className="cloud";
+      cl.style.width=100+Math.random()*100+"px";
+      cl.style.height=60+Math.random()*40+"px";
+      cl.style.top=50+Math.random()*100+"px";
+      cl.style.animationDuration=40+Math.random()*40+"s";
+      document.body.appendChild(cl);
+    }
+  }else{
+    if(isDay===1){
+      document.body.style.background="linear-gradient(#4facfe,#00f2fe)";
+      document.getElementById("sun").style.display="block";
+    }else{
+      document.body.style.background="linear-gradient(#2c3e50,#000)";
+      document.getElementById("moon").style.display="block";
+    }
+  }
+}
+
+// Load default
+getWeather();
+</script>
+</body>
+</html>
